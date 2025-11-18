@@ -1,27 +1,28 @@
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, declarative_base
 from app.core.config import settings
 
 
-DATABASE_URL = settings.DATABASE_URL.replace(
-    "postgres://",
-    "postgresql+asyncpg://",
-)
+# For sync SQLAlchemy use the psycopg2 driver (requirements include
+# psycopg2-binary). Convert common postgres:// URL to a SQLAlchemy
+# compatible postgresql:// URL when necessary.
+DATABASE_URL = settings.DATABASE_URL.replace("postgres://", "postgresql://")
 
-engine = create_async_engine(DATABASE_URL, future=True)
+engine = create_engine(DATABASE_URL, future=True)
 
-AsyncSessionLocal = sessionmaker(
-    engine,
-    class_=AsyncSession,
-    expire_on_commit=False,
+SessionLocal = sessionmaker(
+    bind=engine, autoflush=False, autocommit=False, expire_on_commit=False
 )
 
 Base = declarative_base()
 
 
-async def get_db() -> AsyncSession:
-    async with AsyncSessionLocal() as session:
-        yield session
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
 
 
 def create_all_tables():

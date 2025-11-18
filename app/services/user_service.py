@@ -1,5 +1,5 @@
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 from app.models.user import User
 from app.schemas.user import UserCreate
 from passlib.context import CryptContext
@@ -15,31 +15,31 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     return pwd_context.verify(plain_password, hashed_password)
 
 
-async def get_user_by_email(db: AsyncSession, email: str):
+def get_user_by_email(db: Session, email: str):
     q = select(User).where(User.email == email)
-    res = await db.execute(q)
+    res = db.execute(q)
     return res.scalars().first()
 
 
-async def get_user(db: AsyncSession, user_id: int):
+def get_user(db: Session, user_id: int):
     q = select(User).where(User.id == user_id)
-    res = await db.execute(q)
+    res = db.execute(q)
     return res.scalars().first()
 
 
-async def create_user(db: AsyncSession, user_in: UserCreate) -> User:
+def create_user(db: Session, user_in: UserCreate) -> User:
     user = User(
         email=user_in.email,
         hashed_password=get_password_hash(user_in.password),
     )
     db.add(user)
-    await db.commit()
-    await db.refresh(user)
+    db.commit()
+    db.refresh(user)
     return user
 
 
-async def authenticate_user(db: AsyncSession, email: str, password: str):
-    user = await get_user_by_email(db, email)
+def authenticate_user(db: Session, email: str, password: str):
+    user = get_user_by_email(db, email)
     if not user:
         return None
     if not verify_password(password, user.hashed_password):
